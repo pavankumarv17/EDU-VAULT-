@@ -584,59 +584,11 @@
         SAVED: 'note_vault_saved_v1'
       };
 
-      const BUNDLED_VAULT_DATA = [
-        {
-          id: 'nv-101',
-          title: 'Data Structures & Algorithms — Complete Unit 1-4',
-          code: 'CS301',
-          dept: 'CSE',
-          sem: 'Sem 3',
-          type: 'Notes',
-          author: 'Campus Dev Team',
-          updatedAt: '2026-11-18',
-          content: '1. Asymptotic Analysis: Big-O, Omega, Theta bounds.\n2. Linked Lists & Stacks: Infix-to-Postfix conversion, circular queues.\n3. Trees: BST insertion/deletion, AVL rotations (LL, RR, LR, RL), B-Trees.\n4. Graphs: BFS, DFS, Dijkstra shortest path, Kruskal & Prim MST.',
-          fileName: 'CS301_DSA_Handbook.txt'
-        },
-        {
-          id: 'nv-102',
-          title: 'Database Management Systems — SQL & Normalization Lab',
-          code: 'CS402',
-          dept: 'CSE',
-          sem: 'Sem 4',
-          type: 'Lab Manual',
-          author: 'Campus Dev Team',
-          updatedAt: '2026-11-22',
-          content: 'Lab 1: DDL & DML commands with constraints.\nLab 2: Joins and Nested Subqueries.\nLab 3: Normalization up to BCNF.\nLab 4: PL/SQL Triggers & Stored Procedures.',
-          fileName: 'CS402_DBMS_Lab_Manual.txt'
-        },
-        {
-          id: 'nv-103',
-          title: 'Digital Signal Processing — 2025 End-Sem Question Paper',
-          code: 'EC501',
-          dept: 'ECE',
-          sem: 'Sem 5',
-          type: 'Question Paper',
-          author: 'Campus Dev Team',
-          updatedAt: '2026-10-30',
-          content: 'Part A: Define DFT & FFT, Gibbs phenomenon, Bilinear transformation.\nPart B: Compute 8-point DFT using Radix-2 DIT-FFT; Butterworth Low-Pass IIR filter.',
-          fileName: 'EC501_2025_Paper.txt'
-        }
-      ];
+      const BUNDLED_VAULT_DATA = [];
+      const DEMO_VAULT_IDS = new Set(['nv-101', 'nv-102', 'nv-103']);
 
-      const BUNDLED_REQUESTS = [
-        {
-          id: 'req-101',
-          title: 'CS301 Unit 5 Dynamic Programming Solved Examples',
-          code: 'CS301',
-          dept: 'CSE',
-          sem: 'Sem 3',
-          type: 'Notes',
-          details: 'Need handwritten or typed notes for Knapsack and LCS.',
-          requestedBy: 'Campus Student',
-          createdAt: '2026-12-08',
-          status: 'Open'
-        }
-      ];
+      const BUNDLED_REQUESTS = [];
+      const DEMO_REQ_IDS = new Set(['req-1', 'req-2']);
 
       // Safe Storage Wrapper
       const memoryFallback = {};
@@ -681,14 +633,12 @@
         activeViewerId: null
       };
 
-      if (!Array.isArray(state.vault) || state.vault.length === 0) {
-        state.vault = BUNDLED_VAULT_DATA.slice();
-        safeWrite(STORAGE_KEYS.VAULT, state.vault);
-      }
-      if (!Array.isArray(state.requests) || state.requests.length === 0) {
-        state.requests = BUNDLED_REQUESTS.slice();
-        safeWrite(STORAGE_KEYS.REQUESTS, state.requests);
-      }
+      state.vault = Array.isArray(state.vault) ? state.vault.filter((x) => x && !DEMO_VAULT_IDS.has(x.id)) : [];
+      safeWrite(STORAGE_KEYS.VAULT, state.vault);
+      state.requests = Array.isArray(state.requests) ? state.requests.filter((r) => r && !DEMO_REQ_IDS.has(r.id)) : [];
+      safeWrite(STORAGE_KEYS.REQUESTS, state.requests);
+      state.savedIds = Array.isArray(state.savedIds) ? state.savedIds.filter((id) => !DEMO_VAULT_IDS.has(id)) : [];
+      safeWrite(STORAGE_KEYS.SAVED, state.savedIds);
 
       function isDeveloperEmail(email) {
         if (!email) return false;
@@ -726,7 +676,7 @@
             }
             state.vault = BUNDLED_VAULT_DATA.slice();
           } else if (typeof vaultData === 'object') {
-            state.vault = Object.keys(vaultData).map((k) => ({ ...vaultData[k], id: k }));
+            state.vault = Object.keys(vaultData).filter((k) => !DEMO_VAULT_IDS.has(k)).map((k) => ({ ...vaultData[k], id: k }));
           }
           safeWrite(STORAGE_KEYS.VAULT, state.vault);
 
@@ -737,7 +687,7 @@
             await rtdbRequest('resource_requests', 'PUT', reqMap);
             state.requests = BUNDLED_REQUESTS.slice();
           } else if (typeof reqData === 'object') {
-            state.requests = Object.keys(reqData).map((k) => ({ ...reqData[k], id: k }));
+            state.requests = Object.keys(reqData).filter((k) => !DEMO_REQ_IDS.has(k)).map((k) => ({ ...reqData[k], id: k }));
           }
           safeWrite(STORAGE_KEYS.REQUESTS, state.requests);
 
@@ -1429,11 +1379,15 @@
         const isDev = isDeveloperEmail(state.user ? state.user.email : '');
 
         if (isDev) {
+          desktopDevTab.style.display = '';
+          mobileDevTab.style.display = '';
           desktopDevTab.classList.remove('hidden');
           mobileDevTab.classList.remove('hidden');
           mobileDevTab.classList.add('flex');
           mobileNav.className = 'sm:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-slate-200 grid grid-cols-5 h-16 px-1';
         } else {
+          desktopDevTab.style.display = 'none';
+          mobileDevTab.style.display = 'none';
           desktopDevTab.classList.add('hidden');
           mobileDevTab.classList.add('hidden');
           mobileDevTab.classList.remove('flex');
