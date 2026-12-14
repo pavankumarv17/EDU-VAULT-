@@ -51,12 +51,6 @@
         </div>
       </div>
 
-      <!-- Database Connection Indicator -->
-      <div class="mb-4 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-medium text-emerald-800 flex items-center justify-between">
-        <span>Database Linked</span>
-        <span id="db-mode-label" class="font-bold">eduvault-db09e (RTDB)</span>
-      </div>
-
       <!-- Auth Config Warning (shown only if apiKey is not yet pasted) -->
       <div id="auth-config-warning" class="hidden mb-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
         <p class="font-bold">Firebase Web API Key Needed for Real Google Login</p>
@@ -150,12 +144,6 @@
 
       <!-- TAB 1: MAIN DASHBOARD (REQUESTS + SHARED RESOURCES) -->
       <section id="tab-vault" class="tab-panel space-y-5 animate-fade-in">
-        <!-- Cloud Sync Status Pill -->
-        <div class="flex items-center justify-between bg-white rounded-2xl px-4 py-2.5 border border-slate-200/80 shadow-sm text-xs">
-          <span class="font-medium text-slate-600">Database: <span class="font-semibold text-slate-900">eduvault-db09e</span></span>
-          <span id="sync-status-pill" class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold">Ready</span>
-        </div>
-
         <!-- Stats Banner -->
         <div class="grid grid-cols-3 gap-3">
           <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm">
@@ -347,14 +335,14 @@
             </div>
 
             <div>
-              <label for="sub-content" class="block text-xs font-semibold text-slate-700 mb-1">Notes / Summary / Source Text *</label>
-              <textarea id="sub-content" rows="4" required placeholder="Paste key formulas, notes, or document summary here..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+              <label for="sub-content" class="block text-xs font-semibold text-slate-700 mb-1">Notes / Summary / Source Text (Optional)</label>
+              <textarea id="sub-content" rows="4" placeholder="Optional: add key formulas, notes, or a short summary..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
             </div>
 
             <div>
-              <label for="sub-file" class="block text-xs font-semibold text-slate-700 mb-1">Attach File from Phone / Device (Optional)</label>
-              <input id="sub-file" type="file" class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
-              <p id="sub-file-info" class="text-[11px] text-slate-400 mt-1">Supports PDF, DOCX, TXT, code files, or images (under 1 MB).</p>
+              <label for="sub-file" class="block text-xs font-semibold text-slate-700 mb-1">Attach File from Phone / Device *</label>
+              <input id="sub-file" type="file" required class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
+              <p id="sub-file-info" class="text-[11px] text-slate-400 mt-1">Required: PDF, DOCX, TXT, code files, or images (under 10 MB).</p>
             </div>
 
             <button type="submit" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-md shadow-indigo-200 transition">
@@ -666,6 +654,13 @@
           localStorage.setItem(key, JSON.stringify(value));
           return true;
         } catch (err) {
+          if (key === STORAGE_KEYS.VAULT && Array.isArray(value)) {
+            try {
+              const slim = value.map((v) => ({ ...v, fileDataUrl: v.fileDataUrl && v.fileDataUrl.length < 300000 ? v.fileDataUrl : '' }));
+              localStorage.setItem(key, JSON.stringify(slim));
+              return true;
+            } catch (e2) {}
+          }
           return false;
         }
       }
@@ -701,16 +696,7 @@
       }
 
       // Realtime Database REST Helpers (passes Firebase ID token when signed in)
-      function setSyncPill(text, tone) {
-        const pill = document.getElementById('sync-status-pill');
-        if (!pill) return;
-        pill.textContent = text;
-        pill.className = tone === 'ok'
-          ? 'px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold'
-          : tone === 'warn'
-          ? 'px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 font-semibold'
-          : 'px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold';
-      }
+      function setSyncPill() {}
 
       async function rtdbRequest(path, method, body) {
         const opts = {
@@ -1313,8 +1299,8 @@
           pendingFilePayload = null;
           return;
         }
-        if (file.size > 1024 * 1024) {
-          showToast('File must be under 1 MB for database storage.', 'warn');
+        if (file.size > 10 * 1024 * 1024) {
+          showToast('File must be under 10 MB for database storage.', 'warn');
           e.target.value = '';
           pendingFilePayload = null;
           return;
@@ -1329,7 +1315,12 @@
 
       document.getElementById('submit-note-form').addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (!pendingFilePayload) {
+          showToast('Please attach a file (under 10 MB) before publishing.', 'warn');
+          return;
+        }
         const newId = 'nv-' + Date.now();
+        const summaryText = document.getElementById('sub-content').value.trim();
         const item = {
           id: newId,
           title: document.getElementById('sub-title').value.trim(),
@@ -1337,11 +1328,11 @@
           dept: document.getElementById('sub-dept').value,
           sem: document.getElementById('sub-sem').value,
           type: document.getElementById('sub-type').value,
-          content: document.getElementById('sub-content').value.trim(),
+          content: summaryText || `Attached file: ${pendingFilePayload.name}`,
           author: state.user ? state.user.name : 'Student',
           updatedAt: new Date().toISOString().slice(0, 10),
-          fileName: pendingFilePayload ? pendingFilePayload.name : '',
-          fileDataUrl: pendingFilePayload ? pendingFilePayload.dataUrl : ''
+          fileName: pendingFilePayload.name,
+          fileDataUrl: pendingFilePayload.dataUrl
         };
 
         try {
@@ -1364,7 +1355,7 @@
         document.getElementById('fulfill-request-id').value = '';
         document.getElementById('fulfilling-banner').classList.add('hidden');
         pendingFilePayload = null;
-        document.getElementById('sub-file-info').textContent = 'Supports PDF, DOCX, TXT, code files, or images (under 1 MB).';
+        document.getElementById('sub-file-info').textContent = 'Supports PDF, DOCX, TXT, code files, or images (under 10 MB).';
         setActiveTab('vault');
         renderAll();
       });
