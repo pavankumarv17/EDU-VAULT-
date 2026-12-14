@@ -1,5 +1,11 @@
-const CACHE_NAME = 'eduvault-v1';
-const CORE_ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE_NAME = 'eduvault-v2';
+const CORE_ASSETS = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './icon-192.png',
+  './icon-512.png'
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -9,7 +15,11 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
+  );
 });
 
 self.addEventListener('fetch', (event) => {
@@ -24,5 +34,28 @@ self.addEventListener('fetch', (event) => {
         return res;
       })
       .catch(() => caches.match(event.request))
+  );
+});
+
+self.addEventListener('sync', (event) => {
+  if (event.tag === 'eduvault-sync') {
+    event.waitUntil(Promise.resolve());
+  }
+});
+
+self.addEventListener('periodicsync', (event) => {
+  if (event.tag === 'eduvault-refresh') {
+    event.waitUntil(Promise.resolve());
+  }
+});
+
+self.addEventListener('push', (event) => {
+  const data = event.data ? event.data.text() : 'New study resource update in EduVault.';
+  event.waitUntil(
+    self.registration.showNotification('EduVault', {
+      body: data,
+      icon: './icon-192.png',
+      badge: './icon-192.png'
+    })
   );
 });

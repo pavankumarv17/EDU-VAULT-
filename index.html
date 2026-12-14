@@ -758,6 +758,10 @@
           if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
       }
+      const urlTab = new URLSearchParams(window.location.search).get('tab');
+      if (urlTab && ['vault', 'request', 'upload', 'saved'].includes(urlTab)) {
+        state.activeTab = urlTab;
+      }
       renderAll();
         } catch (err) {
           const reason = err && err.message ? err.message : 'Network error';
