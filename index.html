@@ -755,7 +755,10 @@
 
           setSyncPill('Synced Live', 'ok');
           if (!silent) showToast('Synced with eduvault-db09e database.');
-          renderAll();
+          if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+      renderAll();
         } catch (err) {
           const reason = err && err.message ? err.message : 'Network error';
           setSyncPill(`Offline (${reason})`, 'warn');
